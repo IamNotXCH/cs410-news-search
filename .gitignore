@@ -1,0 +1,10 @@
+.DS_Store
+.env
+.venv/
+__pycache__/
+*.pyc
+/data/
+/PENS/
+/cs410_data/raw/
+/cs410_data/prepared/
+/cs410_data/prepared-smoke/
