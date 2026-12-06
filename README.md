@@ -6,6 +6,7 @@ This repository contains the PENS preprocessing pipeline and a search page backe
 - [Delivery plan](docs/DELIVERY_PLAN.md)
 - [PENS setup and output schema](cs410_data/README.md)
 - [Build the search index and use the retrieval API](docs/SEARCH.md)
+- [Ranking methods and offline evaluation](docs/RECOMMEND.md)
 
 For a smoke test with the bundled [fictional articles and click histories](cs410_data/fixture/):
 
