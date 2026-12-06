@@ -89,11 +89,12 @@ def test_shell_puts_the_users_usual_categories_first():
     assert ranked[0].reason == "You often read sports news"
 
 
-def test_registered_methods_replace_the_shell(monkeypatch):
+def test_retrieval_is_connected_and_accepts_an_override(monkeypatch):
     from cs410_app import wiring
 
-    assert not app.connected("bm25")
+    assert app.connected("bm25")
+    assert app.connected("tfidf")
+    assert not app.connected("logreg")
     monkeypatch.setitem(wiring.SEARCH, "bm25", lambda q, k, m: [("N10017", 1.0)])
     assert app.connected("bm25")
     assert [r.article.news_id for r in run("anything").results] == ["N10017"]
-    assert not app.connected("tfidf")

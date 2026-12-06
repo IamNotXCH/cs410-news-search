@@ -1,10 +1,11 @@
 # CS 410 Personalized News Search
 
-This repository contains the PENS preprocessing pipeline, the search web page, and the team handover. The BM25/TF-IDF retrieval and recommendation modules are planned in the delivery document; until they land, the page answers with simple placeholders and labels those results.
+This repository contains the PENS preprocessing pipeline and a search page backed by BM25 and TF-IDF. The page labels recommendation methods that are still using placeholder results.
 
 - [Team handover](docs/HANDOVER.md)
 - [Delivery plan](docs/DELIVERY_PLAN.md)
 - [PENS setup and output schema](cs410_data/README.md)
+- [Build the search index and use the retrieval API](docs/SEARCH.md)
 
 For a smoke test with fictional articles and click histories:
 
@@ -37,7 +38,8 @@ results**: the same results are reranked by the user's reading history,
 
 Personalized order combines each result's relevance rank and recommendation
 rank as `0.7 × relevance rank + 0.3 × recommendation rank` (lower is better).
-The page calls `retrieve(query, k, method)` and
-`rank(candidates, history, method)` as described in `cs410_app/contracts.py`;
-Each delivered method is registered in `SEARCH` or `RANK` in `cs410_app/wiring.py`; the page marks methods not registered there as not connected.
+The page builds a temporary SQLite index from the selected articles when it
+first loads. It calls `retrieve(query, k, method)` and
+`rank(candidates, history, method)` as described in `cs410_app/contracts.py`.
+Recommendation methods are registered in `RANK` in `cs410_app/wiring.py`.
 Tests: `python -m pytest`.
