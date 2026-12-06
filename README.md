@@ -7,15 +7,14 @@ This repository contains the PENS preprocessing pipeline and a search page backe
 - [PENS setup and output schema](cs410_data/README.md)
 - [Build the search index and use the retrieval API](docs/SEARCH.md)
 
-For a smoke test with fictional articles and click histories:
+For a smoke test with the bundled [fictional articles and click histories](cs410_data/fixture/):
 
 ```bash
-python3 cs410_data/make_fixture.py
-python3 cs410_data/prepare_pens.py --data-dir data/fixture \
+python3 cs410_data/prepare_pens.py --data-dir cs410_data/fixture \
   --out-dir cs410_data/prepared-smoke --tune-from 2019-07-01 --test-from 2019-07-05
 ```
 
-The [official PENS page](https://msnews.github.io/pens.html) provides research-use access. After obtaining the files, follow the data setup instructions to reproduce the sample locally.
+The [official PENS page](https://msnews.github.io/pens.html) provides research-use access. Section 2(a) of the [Microsoft Research license](https://github.com/msnews/MIND/blob/master/MSR%20License_Data.pdf) restricts redistribution. This repository includes a [machine-readable run summary](docs/pens-run-summary.json) of the full preprocessing run. After obtaining the source files, follow the data setup instructions to reproduce the sample locally.
 
 ## Web page
 

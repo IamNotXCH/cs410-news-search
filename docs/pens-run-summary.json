@@ -1,0 +1,45 @@
+{
+  "seed": 410,
+  "tune_from": "2019-07-01",
+  "test_from": "2019-07-05",
+  "history_limit": 30,
+  "sample_targets": {
+    "train": 5000,
+    "tune": 1000,
+    "test": 1000
+  },
+  "source_date_ranges": {
+    "train.tsv": [
+      "2019-06-14",
+      "2019-07-04"
+    ],
+    "valid.tsv": [
+      "2019-07-05",
+      "2019-07-12"
+    ]
+  },
+  "impressions_by_date_split": {
+    "tune": 91117,
+    "train": 308883,
+    "test": 100000
+  },
+  "delivered_impressions": {
+    "train": 5000,
+    "tune": 1000,
+    "test": 1000
+  },
+  "articles": 20439,
+  "missing_article_ids": 0,
+  "diagnostics": {
+    "train.tsv": {
+      "rows": 400000
+    },
+    "valid.tsv": {
+      "rows": 100000
+    },
+    "news.tsv": {
+      "rows": 113760
+    },
+    "sample": {}
+  }
+}
