@@ -41,8 +41,6 @@ st.markdown(
     .test-badge { display: inline-block; margin: -0.6rem 0 0.6rem; padding: 0.15rem 0.6rem;
                   border-radius: 0.8rem; font-size: 0.8rem; font-weight: 600;
                   background: rgba(214,140,0,0.15); color: #a86a00; }
-    .placeholder-note { margin: 0 0 0.7rem; padding: 0.45rem 0.8rem; border-radius: 0.5rem;
-                        font-size: 0.88rem; background: rgba(214,140,0,0.1); color: #a86a00; }
     .move { font-size: 0.78rem; font-weight: 700; padding: 0.05rem 0.4rem; border-radius: 0.6rem; }
     .move-up { background: rgba(26,127,90,0.15); color: #1a7f5a; }
     .move-down { background: rgba(128,128,128,0.15); color: #777; }
@@ -55,15 +53,6 @@ st.markdown(
 parser = argparse.ArgumentParser()
 parser.add_argument("--data-dir", type=Path, default=DEMO_DATA_DIR)
 data_dir = parser.parse_known_args()[0].data_dir.resolve()
-
-
-def method_label(labels: dict, method: str) -> str:
-    return labels[method] if app.connected(method) else f"{labels[method]} · not connected"
-
-
-def warn_if_unconnected(method: str) -> None:
-    if not app.connected(method):
-        st.caption("⚠️ Not connected yet; results are placeholders.")
 
 
 def places(n: int) -> str:
@@ -108,17 +97,14 @@ with st.sidebar:
         search_method = st.radio(
             "Search method",
             options=list(SEARCH_METHOD_LABELS),
-            format_func=lambda m: method_label(SEARCH_METHOD_LABELS, m),
+            format_func=SEARCH_METHOD_LABELS.get,
         )
-        warn_if_unconnected(search_method)
         rec_method = st.selectbox(
             "Recommendation method",
             options=list(REC_METHOD_LABELS),
-            format_func=lambda m: method_label(REC_METHOD_LABELS, m),
+            format_func=REC_METHOD_LABELS.get,
             disabled=not personalize,
         )
-        if personalize:
-            warn_if_unconnected(rec_method)
         k = st.slider("Number of results", min_value=5, max_value=20, value=10)
 
     if user is not None:
@@ -181,22 +167,7 @@ def render_result(result: Result, personalized: bool) -> str:
     )
 
 
-def placeholder_note(response: SearchResponse) -> str | None:
-    parts = []
-    if not app.connected(search_method):
-        parts.append(f"{SEARCH_METHOD_LABELS[search_method]} search")
-    if response.personalized and not app.connected(rec_method):
-        parts.append(f"{REC_METHOD_LABELS[rec_method]} ranking")
-    if not parts:
-        return None
-    verb = "is" if len(parts) == 1 else "are"
-    return f"🧪 Placeholder results: {' and '.join(parts)} {verb} not connected yet."
-
-
 def render_response(response: SearchResponse) -> None:
-    note = placeholder_note(response)
-    if note and response.results:
-        st.markdown(f'<div class="placeholder-note">{html.escape(note)}</div>', unsafe_allow_html=True)
     if response.notice:
         st.info(response.notice)
     if not response.results:

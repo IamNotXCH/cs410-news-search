@@ -1,6 +1,6 @@
 # CS 410 Personalized News Search
 
-This repository contains the PENS preprocessing pipeline and a search page backed by BM25 and TF-IDF. The page labels recommendation methods that are still using placeholder results.
+This repository contains the PENS preprocessing pipeline, BM25 and TF-IDF search, three recommendation methods with offline evaluation, and a search page that combines them.
 
 - [Team handover](docs/HANDOVER.md)
 - [Delivery plan](docs/DELIVERY_PLAN.md)
