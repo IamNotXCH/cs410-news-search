@@ -22,6 +22,8 @@ REC_METHOD_LABELS = {
     "logreg": "Logistic regression",
     "popularity": "Popularity",
 }
+# Display names for PENS category codes; others are capitalized.
+CATEGORY_LABELS = {"foodanddrink": "Food & drink", "tv": "TV"}
 EXAMPLE_QUERIES = ["basketball game", "injury", "interest rates", "AI", "heart health"]
 SNIPPET_CHARS = 220
 
@@ -44,6 +46,15 @@ st.markdown(
     .move { font-size: 0.78rem; font-weight: 700; padding: 0.05rem 0.4rem; border-radius: 0.6rem; }
     .move-up { background: rgba(26,127,90,0.15); color: #1a7f5a; }
     .move-down { background: rgba(128,128,128,0.15); color: #777; }
+    .history-head { font-size: 1rem; font-weight: 600; margin-top: 0.8rem; padding-top: 1rem;
+                    border-top: 1px solid rgba(128,128,128,0.25); }
+    .history-summary { font-size: 0.8rem; opacity: 0.65; margin: 0.1rem 0 0.5rem; }
+    .history-item { padding: 0.45rem 0; border-top: 1px solid rgba(128,128,128,0.18); }
+    .history-title { font-size: 0.85rem; line-height: 1.3; display: -webkit-box;
+                     -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .history-meta { font-size: 0.72rem; opacity: 0.6; margin-top: 0.15rem; }
+    .history-more { font-size: 0.75rem; opacity: 0.6; padding-top: 0.45rem;
+                    border-top: 1px solid rgba(128,128,128,0.18); }
     </style>
     """,
     unsafe_allow_html=True,
@@ -59,8 +70,33 @@ def places(n: int) -> str:
     return "Moved 1 place" if n == 1 else f"Moved {n} places"
 
 
+def category_label(category: str) -> str:
+    return CATEGORY_LABELS.get(category, category.capitalize())
+
+
 def read_time(seconds: float) -> str:
     return f"{seconds:.0f} s read" if seconds < 60 else f"{seconds / 60:.0f} min read"
+
+
+def render_history(user, shown: int = 10) -> str:
+    """The user's most recent reads, newest first, as a compact list."""
+    rows = ['<div class="history-head">Reading history</div>']
+    if not user.history:
+        return rows[0] + '<div class="history-summary">No articles read yet.</div>'
+    rows.append(f'<div class="history-summary">{html.escape(user.label.capitalize())}</div>')
+    for event in reversed(user.history[-shown:]):
+        article = app.articles[event["news_id"]]
+        meta = [category_label(article.category)]
+        if event.get("dwell_seconds"):
+            meta.append(read_time(event["dwell_seconds"]))
+        title = html.escape(article.title)
+        rows.append(
+            f'<div class="history-item"><div class="history-title" title="{title}">{title}</div>'
+            f'<div class="history-meta">{" · ".join(meta)}</div></div>'
+        )
+    if len(user.history) > shown:
+        rows.append(f'<div class="history-more">+ {len(user.history) - shown} earlier articles</div>')
+    return "".join(rows)
 
 
 @st.cache_resource(show_spinner="Loading articles and building the index…")
@@ -104,16 +140,7 @@ with st.sidebar:
         k = st.slider("Number of results", min_value=5, max_value=20, value=10)
 
     if user is not None:
-        st.divider()
-        st.subheader("Reading history")
-        if not user.history:
-            st.caption("No articles read yet.")
-        for event in reversed(user.history[-10:]):
-            title = app.articles[event["news_id"]].title
-            seconds = event.get("dwell_seconds")
-            st.caption(f"• {title} · {read_time(seconds)}" if seconds else f"• {title}")
-        if len(user.history) > 10:
-            st.caption(f"…and {len(user.history) - 10} earlier articles")
+        st.markdown(render_history(user), unsafe_allow_html=True)
 
 # ---- main: query and results -------------------------------------------------
 
@@ -147,7 +174,7 @@ def render_result(result: Result, personalized: bool) -> str:
         move = f'<span class="move move-up" title="{places(result.moved)} up after personalization">▲ {result.moved}</span>'
     elif personalized and result.moved < 0:
         move = f'<span class="move move-down" title="{places(-result.moved)} down after personalization">▼ {-result.moved}</span>'
-    meta = f"{html.escape(a.category.capitalize())} · {html.escape(a.topic)}"
+    meta = f"{html.escape(category_label(a.category))} · {html.escape(a.topic)}"
     reason = ""
     # A reason explains why personalization kept or lifted a result; results
     # it pushed down get none.
