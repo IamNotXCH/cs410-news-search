@@ -1,0 +1,264 @@
+{
+  "mean": {
+    "bm25": {
+      "ndcg@5": 0.9428957352435366,
+      "relevant@5": 4.9
+    },
+    "tfidf": {
+      "ndcg@5": 0.7529329444773234,
+      "relevant@5": 4.2
+    }
+  },
+  "queries": [
+    {
+      "query": "women's world cup",
+      "bm25": {
+        "ndcg@5": 0.9026211001048624,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          1,
+          2
+        ]
+      },
+      "tfidf": {
+        "ndcg@5": 1.0,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "query": "heart attack symptoms",
+      "bm25": {
+        "ndcg@5": 0.9805704719000117,
+        "relevant@5": 4,
+        "grades": [
+          2,
+          2,
+          0,
+          1,
+          1
+        ]
+      },
+      "tfidf": {
+        "ndcg@5": 0.5458746698914169,
+        "relevant@5": 3,
+        "grades": [
+          0,
+          0,
+          2,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "query": "trade war tariffs",
+      "bm25": {
+        "ndcg@5": 1.0,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "tfidf": {
+        "ndcg@5": 0.7020976466720958,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "query": "hurricane",
+      "bm25": {
+        "ndcg@5": 0.9026211001048624,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          1,
+          2
+        ]
+      },
+      "tfidf": {
+        "ndcg@5": 0.773893196484256,
+        "relevant@5": 5,
+        "grades": [
+          1,
+          2,
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "query": "nba free agency",
+      "bm25": {
+        "ndcg@5": 1.0,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "tfidf": {
+        "ndcg@5": 0.6843515475204855,
+        "relevant@5": 3,
+        "grades": [
+          2,
+          2,
+          0,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "query": "iran",
+      "bm25": {
+        "ndcg@5": 1.0,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "tfidf": {
+        "ndcg@5": 0.9026211001048624,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "query": "measles outbreak",
+      "bm25": {
+        "ndcg@5": 1.0,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "tfidf": {
+        "ndcg@5": 1.0,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "query": "democratic debate",
+      "bm25": {
+        "ndcg@5": 1.0,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "tfidf": {
+        "ndcg@5": 1.0,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "query": "chicken recipes",
+      "bm25": {
+        "ndcg@5": 0.7994765465672335,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          2,
+          1,
+          2,
+          1
+        ]
+      },
+      "tfidf": {
+        "ndcg@5": 0.698543683590578,
+        "relevant@5": 4,
+        "grades": [
+          2,
+          0,
+          2,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "query": "electric cars",
+      "bm25": {
+        "ndcg@5": 0.843668133758396,
+        "relevant@5": 5,
+        "grades": [
+          2,
+          1,
+          2,
+          2,
+          1
+        ]
+      },
+      "tfidf": {
+        "ndcg@5": 0.22194760050953924,
+        "relevant@5": 2,
+        "grades": [
+          0,
+          1,
+          0,
+          0,
+          2
+        ]
+      }
+    }
+  ]
+}
