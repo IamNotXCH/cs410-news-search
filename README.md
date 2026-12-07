@@ -35,6 +35,9 @@ Type a keyword and pick a demo user in the sidebar: the same results are
 reranked by that user's reading history (choose **None** for plain keyword search),
 **▲ n** marks a result that moved up, and the line under it says why; results that moved down show none.
 **Advanced → Compare with unpersonalized results** shows both orders side by side.
+Click a result to read the full article; **← Back to results** or the browser's
+back button returns to the same results. The query and settings are kept in the
+URL, so a link such as `?q=injury&user=U_SPORTS` reopens that exact search.
 
 Personalized order combines each result's relevance rank and recommendation
 rank as `0.7 × relevance rank + 0.3 × recommendation rank` (lower is better).

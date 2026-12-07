@@ -1,5 +1,8 @@
 """Web page: keyword news search with optional personalized reranking.
 
+The page keeps the query and settings in the URL, so clicking a result can open
+it as its own page and the browser's back button returns to the same results.
+
 Run with ``streamlit run app.py``. To use a local PENS run instead of the
 bundled demo data: ``streamlit run app.py -- --data-dir cs410_data/prepared``.
 """
@@ -8,7 +11,9 @@ from __future__ import annotations
 
 import argparse
 import html
+import re
 from pathlib import Path
+from urllib.parse import urlencode
 
 import streamlit as st
 
@@ -31,11 +36,20 @@ st.set_page_config(page_title="Personalized News Search", page_icon="📰", layo
 st.markdown(
     """
     <style>
-    .result { padding: 0.9rem 1rem; margin-bottom: 0.7rem; border-radius: 0.5rem;
-              border: 1px solid rgba(128,128,128,0.25); }
+    .result { display: block; padding: 0.9rem 1rem; margin-bottom: 0.7rem; border-radius: 0.5rem;
+              border: 1px solid rgba(128,128,128,0.25); color: inherit !important;
+              text-decoration: none !important; transition: border-color 0.15s, background 0.15s; }
+    .result:hover { border-color: rgba(128,128,128,0.55); background: rgba(128,128,128,0.04); }
+    .back { font-size: 0.9rem; text-decoration: none !important; }
+    .article { max-width: 46rem; margin-top: 1.2rem; }
+    .article-meta { font-size: 0.85rem; opacity: 0.65; }
+    .article-title { font-size: 2rem; font-weight: 700; line-height: 1.25; margin: 0.3rem 0 1rem; }
+    .article-reason { font-size: 0.9rem; color: #1a7f5a; margin-bottom: 1rem; }
+    .article-body { font-size: 1.02rem; line-height: 1.7; }
     .result-head { display: flex; gap: 0.6rem; align-items: baseline; }
     .result-rank { font-weight: 700; opacity: 0.6; min-width: 1.6rem; }
     .result-title { font-size: 1.08rem; font-weight: 600; }
+    .result-meta, .result-body, .result-reason { display: block; }
     .result-meta { font-size: 0.8rem; opacity: 0.65; margin: 0.15rem 0 0.35rem 2.2rem; }
     .result-body { margin-left: 2.2rem; font-size: 0.93rem; }
     .result-reason { margin: 0.45rem 0 0 2.2rem; font-size: 0.88rem; color: #1a7f5a; }
@@ -107,6 +121,55 @@ def load_app(path: Path) -> App:
 app = load_app(data_dir)
 users = {u.user_id: u for u in app.users}
 
+# ---- state from the URL -----------------------------------------------------
+# Opening a result reloads the page, so everything needed to show the same
+# results again lives in the URL: q, user, search, rec, k, compare.
+
+DEFAULTS = {"query": "", "user": None, "search_method": "bm25", "rec_method": "profile",
+            "k": 10, "compare": False}
+PARAMS = {"query": "q", "user": "user", "search_method": "search", "rec_method": "rec",
+          "k": "k", "compare": "compare"}
+
+
+def from_url(name: str, raw: str):
+    if name == "query":
+        return raw
+    if name == "user":
+        return raw if raw in users else None
+    if name == "search_method":
+        return raw if raw in SEARCH_METHOD_LABELS else None
+    if name == "rec_method":
+        return raw if raw in REC_METHOD_LABELS else None
+    if name == "k":
+        return int(raw) if raw.isdigit() and 5 <= int(raw) <= 20 else None
+    if name == "compare":
+        return raw == "1"
+    return None
+
+
+for name, default in DEFAULTS.items():
+    if name not in st.session_state:
+        raw = st.query_params.get(PARAMS[name])
+        value = from_url(name, raw) if raw is not None else None
+        st.session_state[name] = default if value is None else value
+
+opened = app.articles.get(st.query_params.get("article", ""))
+
+
+def state_params(**extra: str) -> dict:
+    """URL parameters for the current settings (defaults left out), plus ``extra``."""
+    params = {}
+    for name, default in DEFAULTS.items():
+        value = st.session_state[name]
+        if value != default:
+            params[PARAMS[name]] = "1" if value is True else str(value)
+    return {**params, **extra}
+
+
+def state_url(**extra: str) -> str:
+    return "?" + urlencode(state_params(**extra))
+
+
 # ---- sidebar: who is searching and how --------------------------------------
 
 with st.sidebar:
@@ -114,6 +177,7 @@ with st.sidebar:
     user_id = st.selectbox(
         "Demo user",
         options=[None, *users],
+        key="user",
         format_func=lambda uid: "None (anonymous)" if uid is None else f"{uid} · {users[uid].label}",
         help="Results are reranked by this user's reading history. "
         "Choose None for plain keyword search.",
@@ -122,48 +186,27 @@ with st.sidebar:
     with st.expander("Advanced"):
         compare = st.toggle(
             "Compare with unpersonalized results",
-            value=False,
+            key="compare",
             disabled=user is None,
             help="Show the original keyword-search order next to the personalized one.",
         )
         search_method = st.radio(
             "Search method",
             options=list(SEARCH_METHOD_LABELS),
+            key="search_method",
             format_func=SEARCH_METHOD_LABELS.get,
         )
         rec_method = st.selectbox(
             "Recommendation method",
             options=list(REC_METHOD_LABELS),
+            key="rec_method",
             format_func=REC_METHOD_LABELS.get,
             disabled=user is None,
         )
-        k = st.slider("Number of results", min_value=5, max_value=20, value=10)
+        k = st.slider("Number of results", min_value=5, max_value=20, key="k")
 
     if user is not None:
         st.markdown(render_history(user), unsafe_allow_html=True)
-
-# ---- main: query and results -------------------------------------------------
-
-st.title("📰 Personalized News Search")
-if app.sample_data:
-    st.markdown('<span class="test-badge">🧪 Test mode · sample data</span>', unsafe_allow_html=True)
-st.caption(
-    "Search news by keyword. Pick a demo user to rerank the same results by that "
-    "user's interests, with a short reason for the suggestions."
-)
-
-if "query" not in st.session_state:
-    st.session_state.query = ""
-
-query = st.text_input("Search", key="query", placeholder="e.g. basketball game", label_visibility="collapsed")
-
-
-def use_example() -> None:
-    st.session_state.query = st.session_state.example
-    st.session_state.example = None
-
-
-st.pills("Try", EXAMPLE_QUERIES, key="example", on_change=use_example, label_visibility="collapsed")
 
 
 def render_result(result: Result, personalized: bool) -> str:
@@ -179,14 +222,16 @@ def render_result(result: Result, personalized: bool) -> str:
     # A reason explains why personalization kept or lifted a result; results
     # it pushed down get none.
     if personalized and result.moved >= 0 and result.reason:
-        reason = f'<div class="result-reason">💡 {html.escape(result.reason)}</div>'
+        reason = f'<span class="result-reason">💡 {html.escape(result.reason)}</span>'
+    link = html.escape(state_url(article=a.news_id))
     return (
-        '<div class="result">'
-        f'<div class="result-head"><span class="result-rank">{result.rank}</span>'
-        f'<span class="result-title">{html.escape(a.title)}</span>{move}</div>'
-        f'<div class="result-meta">{meta}</div>'
-        f'<div class="result-body">{html.escape(snippet)}</div>'
-        f"{reason}</div>"
+        # Spans styled as blocks: Markdown splits divs nested in a link.
+        f'<a class="result" href="{link}" target="_self">'
+        f'<span class="result-head"><span class="result-rank">{result.rank}</span>'
+        f'<span class="result-title">{html.escape(a.title)}</span>{move}</span>'
+        f'<span class="result-meta">{meta}</span>'
+        f'<span class="result-body">{html.escape(snippet)}</span>'
+        f"{reason}</a>"
     )
 
 
@@ -201,6 +246,46 @@ def render_response(response: SearchResponse) -> None:
         unsafe_allow_html=True,
     )
 
+
+def render_article(article) -> None:
+    back = "Back to results" if st.session_state.query.strip() else "Back to search"
+    body = re.sub(r"\s{2,}", " ", article.body).strip() or "This article has no text."
+    st.markdown(
+        f'<a class="back" href="{html.escape(state_url())}" target="_self">← {back}</a>'
+        '<div class="article">'
+        f'<div class="article-meta">{html.escape(category_label(article.category))} · '
+        f"{html.escape(article.topic)}</div>"
+        f'<div class="article-title">{html.escape(article.title)}</div>'
+        f'<div class="article-body">{html.escape(body)}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def use_example() -> None:
+    st.session_state.query = st.session_state.example
+    st.session_state.example = None
+
+
+# ---- main: one article, or the query and its results ---------------------------
+
+if opened is not None:
+    st.query_params.from_dict(state_params(article=opened.news_id))
+    render_article(opened)
+    st.stop()
+
+st.title("📰 Personalized News Search")
+if app.sample_data:
+    st.markdown('<span class="test-badge">🧪 Test mode · sample data</span>', unsafe_allow_html=True)
+st.caption(
+    "Search news by keyword. Pick a demo user to rerank the same results by that "
+    "user's interests, with a short reason for the suggestions."
+)
+
+query = st.text_input("Search", key="query", placeholder="e.g. basketball game", label_visibility="collapsed")
+st.pills("Try", EXAMPLE_QUERIES, key="example", on_change=use_example, label_visibility="collapsed")
+
+# Keep the URL in step with the settings, so a reload or "back" shows the same page.
+st.query_params.from_dict(state_params())
 
 if query.strip():
     history = list(user.history) if user else []
