@@ -160,6 +160,18 @@ def test_logreg_reason_names_the_strongest_grounded_feature():
     assert ranked[0].reason == "3 of your last 4 articles were in Sports"
 
 
+def test_logreg_reason_never_cites_a_feature_that_lowered_the_score():
+    # Popularity counts against t1 in this model, so its clicks are no reason to show it.
+    model = LogReg(("profile_cosine", "category_share", "popularity"),
+                   (0.0, 0.0, 0.0), (1.0, 1.0, 1.0), (0.0, 0.0, -1.0), 0.0, 1.0)
+    popularity = Popularity()
+    for _ in range(3):
+        popularity.add({"t1"})
+    assert recommender(popularity=popularity).rank(["t1"], [event("s1", 60)], "popularity")[0].reason
+    ranked = recommender(model, popularity).rank(["t1"], [event("s1", 60)], "logreg")
+    assert ranked[0].reason is None
+
+
 def test_similarity_reason_needs_enough_similarity():
     # s1 -> s2 has cosine 0.6; s1 -> t2 has none, so there is nothing true to say.
     rec = recommender()

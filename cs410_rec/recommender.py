@@ -79,8 +79,9 @@ class Recommender:
     def _reasons(self, candidates, history, method) -> Dict[str, Optional[str]]:
         """One sentence per candidate whose evidence passes the thresholds, else ``None``.
 
-        ``profile`` tries content similarity, then category. ``logreg`` tries the
-        features in order of how much each pushed the candidate's score up.
+        ``profile`` tries content similarity, then category. ``logreg`` tries only
+        the features that pushed the candidate's score up, strongest first, so a
+        reason never cites evidence that counted against the article.
         """
         profile, used = build_profile(history, self.vectors, weighted=True)
         counts, total = category_counts(history, self.categories)
@@ -98,7 +99,7 @@ class Recommender:
             }
             if news_id in terms:
                 by_push = sorted(range(len(FEATURES)), key=lambda i: -terms[news_id][i])
-                names = [FEATURES[i] for i in by_push]
+                names = [FEATURES[i] for i in by_push if terms[news_id][i] > 0]
             elif method == "popularity" or not profile:  # popularity ranking or its fallback
                 names = ["popularity"]
             else:
