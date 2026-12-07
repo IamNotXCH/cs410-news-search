@@ -15,6 +15,7 @@ import streamlit as st
 from cs410_app.data import DEMO_DATA_DIR
 from cs410_app.search import Result, SearchResponse, search
 from cs410_app.wiring import App, build
+from cs410_rec.recommender import CATEGORY_NAMES
 
 SEARCH_METHOD_LABELS = {"bm25": "BM25", "tfidf": "TF-IDF"}
 REC_METHOD_LABELS = {
@@ -22,8 +23,6 @@ REC_METHOD_LABELS = {
     "logreg": "Logistic regression",
     "popularity": "Popularity",
 }
-# Display names for PENS category codes; others are capitalized.
-CATEGORY_LABELS = {"foodanddrink": "Food & drink", "tv": "TV"}
 EXAMPLE_QUERIES = ["basketball game", "injury", "interest rates", "AI", "heart health"]
 SNIPPET_CHARS = 220
 
@@ -71,7 +70,8 @@ def places(n: int) -> str:
 
 
 def category_label(category: str) -> str:
-    return CATEGORY_LABELS.get(category, category.capitalize())
+    # Same display names as the recommendation reasons use.
+    return CATEGORY_NAMES.get(category, category.capitalize())
 
 
 def read_time(seconds: float) -> str:
