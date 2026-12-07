@@ -24,11 +24,29 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The page opens at http://localhost:8501 with a small fictional demo set
-(`cs410_app/demo/`). To use a local PENS sample prepared as above:
+The page opens at http://localhost:8501 and uses the PENS sample in
+`cs410_data/prepared/`. PENS may not be redistributed, so the repository does not
+include it. Get it in one of these ways:
+
+1. **Course staff:** download the prepared data from the Google Drive link in our
+   project submission and unzip it into `cs410_data/`, so that
+   `cs410_data/prepared/` exists.
+2. **From the original PENS files:** get `news.tsv`, `train.tsv` and `valid.tsv`
+   from the [PENS page](https://msnews.github.io/pens.html), put them in
+   `data/PENS/`, and run the command below. The fixed seed draws the same sample
+   we used; compare `cs410_data/prepared/summary.json` with
+   [our run summary](docs/pens-run-summary.json).
+
+   ```bash
+   python cs410_data/prepare_pens.py --data-dir data/PENS \
+     --out-dir cs410_data/prepared --tune-from 2019-07-01 --test-from 2019-07-05
+   ```
+
+Without the data, start the page with the small fictional example set shipped in
+`cs410_app/demo/`:
 
 ```bash
-streamlit run app.py -- --data-dir cs410_data/prepared
+streamlit run app.py -- --example
 ```
 
 Type a keyword and pick a demo user in the sidebar: the same results are
@@ -37,7 +55,7 @@ reranked by that user's reading history (choose **None** for plain keyword searc
 **Advanced → Compare with unpersonalized results** shows both orders side by side.
 Click a result to read the full article; **← Back to results** or the browser's
 back button returns to the same results. The query and settings are kept in the
-URL, so a link such as `?q=injury&user=U_SPORTS` reopens that exact search.
+URL, so a link such as `?q=injury&user=U_SPORTS` (example data) reopens that exact search.
 
 Personalized order combines each result's relevance rank and recommendation
 rank as `0.7 × relevance rank + 0.3 × recommendation rank` (lower is better).

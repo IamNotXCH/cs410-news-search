@@ -3,8 +3,9 @@
 The page keeps the query and settings in the URL, so clicking a result can open
 it as its own page and the browser's back button returns to the same results.
 
-Run with ``streamlit run app.py``. To use a local PENS run instead of the
-bundled demo data: ``streamlit run app.py -- --data-dir cs410_data/prepared``.
+Run with ``streamlit run app.py`` to use the prepared PENS sample in
+``cs410_data/prepared/``, or ``streamlit run app.py -- --example`` for the small
+fictional example set shipped with the repository.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from urllib.parse import urlencode
 
 import streamlit as st
 
-from cs410_app.data import DEMO_DATA_DIR
+from cs410_app.data import DEMO_DATA_DIR, PREPARED_DATA_DIR
 from cs410_app.search import Result, SearchResponse, search
 from cs410_app.wiring import App, build
 from cs410_rec.recommender import CATEGORY_NAMES
@@ -75,8 +76,8 @@ st.markdown(
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--data-dir", type=Path, default=DEMO_DATA_DIR)
-data_dir = parser.parse_known_args()[0].data_dir.resolve()
+parser.add_argument("--example", action="store_true", help="use the small fictional example data")
+data_dir = DEMO_DATA_DIR if parser.parse_known_args()[0].example else PREPARED_DATA_DIR
 
 
 def places(n: int) -> str:
@@ -117,6 +118,29 @@ def render_history(user, shown: int = 10) -> str:
 def load_app(path: Path) -> App:
     return build(path)
 
+
+PREPARE_COMMAND = (
+    "python cs410_data/prepare_pens.py --data-dir data/PENS --out-dir cs410_data/prepared "
+    "--tune-from 2019-07-01 --test-from 2019-07-05"
+)
+
+if not (data_dir / "articles.jsonl").exists():
+    st.title("📰 Personalized News Search")
+    st.error("The PENS data is not in `cs410_data/prepared/` yet.")
+    st.markdown(
+        "Choose one of these, then reload this page:\n\n"
+        "1. **Course staff:** download the prepared data from the Google Drive link in our "
+        "project submission and unzip it into `cs410_data/`, so that the folder "
+        "`cs410_data/prepared/` exists.\n"
+        "2. **From the original PENS files:** put `news.tsv`, `train.tsv` and `valid.tsv` in "
+        "`data/PENS/` and run the command below. It draws the same sample we used."
+    )
+    st.code(PREPARE_COMMAND, language="bash")
+    st.markdown(
+        "3. **Just look around:** restart the page with the small fictional example set: "
+        "`streamlit run app.py -- --example`"
+    )
+    st.stop()
 
 app = load_app(data_dir)
 users = {u.user_id: u for u in app.users}
@@ -274,8 +298,8 @@ if opened is not None:
     st.stop()
 
 st.title("📰 Personalized News Search")
-if app.sample_data:
-    st.markdown('<span class="test-badge">🧪 Test mode · sample data</span>', unsafe_allow_html=True)
+if app.example_data:
+    st.markdown('<span class="test-badge">🧪 Test mode · example data</span>', unsafe_allow_html=True)
 st.caption(
     "Search news by keyword. Pick a demo user to rerank the same results by that "
     "user's interests, with a short reason for the suggestions."

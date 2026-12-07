@@ -15,8 +15,8 @@ for that query, so both methods are scored against the same ideal.
 
 Run from the repository root::
 
-    python -m search_eval.evaluate pool --data-dir cs410_data/prepared
-    python -m search_eval.evaluate score --data-dir cs410_data/prepared
+    python -m search_eval.evaluate pool    # pooled articles to grade
+    python -m search_eval.evaluate score   # NDCG@5 from labels.jsonl
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ import random
 from pathlib import Path
 from typing import Dict, List
 
+from cs410_app.data import PREPARED_DATA_DIR
 from cs410_app.wiring import index_for
 from cs410_search.index import NewsIndex
 
@@ -110,9 +111,8 @@ def score(data_dir: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command", choices=("pool", "score"))
-    parser.add_argument("--data-dir", type=Path, default=Path("cs410_data/prepared"))
     args = parser.parse_args()
-    (make_pool if args.command == "pool" else score)(args.data_dir)
+    (make_pool if args.command == "pool" else score)(PREPARED_DATA_DIR)
 
 
 if __name__ == "__main__":

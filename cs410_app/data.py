@@ -16,6 +16,9 @@ from typing import Dict, Iterator, List, Tuple
 
 from cs410_app.contracts import Article
 
+# The PENS sample made by cs410_data/prepare_pens.py; the page uses it by default.
+PREPARED_DATA_DIR = Path(__file__).resolve().parent.parent / "cs410_data" / "prepared"
+# Small fictional example set shipped with the repository (``--example``).
 DEMO_DATA_DIR = Path(__file__).resolve().parent / "demo"
 
 

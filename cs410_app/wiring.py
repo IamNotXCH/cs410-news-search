@@ -31,7 +31,7 @@ INDEX_DIR = REPO_DIR / "data" / "index"
 class App:
     articles: Dict[str, Article]
     users: List[DemoUser]
-    sample_data: bool
+    example_data: bool
     index_path: Path
     recommender: Recommender
 
@@ -87,7 +87,7 @@ def build(data_dir: Path) -> App:
     return App(
         articles=articles,
         users=users,
-        sample_data=data_dir.resolve() == DEMO_DATA_DIR,
+        example_data=data_dir.resolve() == DEMO_DATA_DIR,
         index_path=index_path,
         recommender=recommender,
     )
