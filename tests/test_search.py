@@ -84,17 +84,24 @@ def test_demo_users_include_one_without_history():
 
 def test_shell_puts_the_users_usual_categories_first():
     history = [{"news_id": "N10001", "dwell_seconds": 30}, {"news_id": "N10004", "dwell_seconds": 30}]
-    ranked = app.rank(["N10006", "N10003"], history, "profile")
+    ranked = app.shell.rank(["N10006", "N10003"], history, "profile")
     assert [item.news_id for item in ranked] == ["N10003", "N10006"]
     assert ranked[0].reason == "You often read sports news"
 
 
-def test_retrieval_is_connected_and_accepts_an_override(monkeypatch):
+def test_all_methods_are_connected_and_accept_an_override(monkeypatch):
     from cs410_app import wiring
 
-    assert app.connected("bm25")
-    assert app.connected("tfidf")
-    assert not app.connected("logreg")
+    for method in ("bm25", "tfidf", "popularity", "profile", "logreg"):
+        assert app.connected(method)
+    assert not app.connected("unknown")
     monkeypatch.setitem(wiring.SEARCH, "bm25", lambda q, k, m: [("N10017", 1.0)])
     assert app.connected("bm25")
     assert [r.article.news_id for r in run("anything").results] == ["N10017"]
+
+
+def test_personalized_reasons_come_from_the_recommender():
+    for method in ("profile", "logreg"):
+        response = run("game", history=USERS["U_SPORTS"].history, personalize=True, rec_method=method)
+        assert response.personalized
+        assert any(r.reason for r in response.results)

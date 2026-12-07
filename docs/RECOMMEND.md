@@ -70,28 +70,7 @@ recommender.rank(candidate_ids, history, "profile")
 
 ### 接入网页
 
-**目前还没有接入，页面上三种推荐方法仍显示为 "not connected"，结果是占位。** 接入只需要在 `cs410_app/wiring.py` 的 `build` 里创建 `Recommender` 并注册到 `RANK`。下面的代码已在演示数据上跑通：
-
-```python
-from cs410_rec.data import load_popularity
-from cs410_rec.logreg import LogReg
-from cs410_rec.recommender import Recommender
-from cs410_rec.vectors import CachedVectors
-
-index_path = Path(index_directory.name) / "articles.sqlite"
-
-def fetch_vectors(news_ids):
-    # 每次调用单独打开连接：页面会在多个线程里运行，SQLite 连接不能跨线程
-    with NewsIndex(index_path) as index:
-        return index.article_vectors(news_ids)
-
-recommender = Recommender(
-    articles, CachedVectors(fetch_vectors), load_popularity(data_dir), LogReg.load("model/logreg.json")
-)
-RANK.update({m: recommender.rank for m in ("popularity", "profile", "logreg")})
-```
-
-接入后 `App.connected("logreg")` 变为真，`tests/test_search.py` 里 `assert not app.connected("logreg")` 那一行需要同步改掉。
+已接入：`cs410_app/wiring.py` 的 `build` 创建 `Recommender`（文章向量来自页面建好的索引，模型为 `model/logreg.json`），`App.rank` 把三种方法交给它。页面不给个性化后排名下降的结果显示理由。
 
 ## 没有真实数据时
 
