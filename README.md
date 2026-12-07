@@ -38,8 +38,8 @@ results**: the same results are reranked by the user's reading history,
 
 Personalized order combines each result's relevance rank and recommendation
 rank as `0.7 × relevance rank + 0.3 × recommendation rank` (lower is better).
-The page builds a temporary SQLite index from the selected articles when it
-first loads. It calls `retrieve(query, k, method)` and
+The first start on a collection builds a SQLite search index under `data/index/`
+(about 15 seconds for the PENS sample); later starts reuse it. The page calls `retrieve(query, k, method)` and
 `rank(candidates, history, method)` as described in `cs410_app/contracts.py`.
 `cs410_app/wiring.py` connects both to the page: search uses `cs410_search`, and
 recommendation uses `cs410_rec` with the bundled `model/logreg.json`.

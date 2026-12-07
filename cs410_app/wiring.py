@@ -1,7 +1,9 @@
 """Connect the page to data, search and recommendation.
 
 Search uses an index built from the selected article collection, and
-recommendation uses the project's ranking methods on that same index.
+recommendation uses the project's ranking methods on that same index. The index
+is saved under ``data/index/`` and reused until the articles or the indexing
+code change, so only the first start on a collection waits for it.
 Entries in ``SEARCH`` or ``RANK`` replace a built-in method, which is useful
 in tests; methods with neither fall back to the placeholder shell, and the page
 marks them as not connected.
@@ -9,9 +11,9 @@ marks them as not connected.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Dict, List
 
 from cs410_app.contracts import REC_METHODS, Article, Rank, Retrieve
@@ -21,9 +23,12 @@ from cs410_rec.data import load_popularity
 from cs410_rec.logreg import LogReg
 from cs410_rec.recommender import Recommender
 from cs410_rec.vectors import CachedVectors
+from cs410_search import index as index_module
 from cs410_search.index import NewsIndex, build_index
 
-MODEL_PATH = Path(__file__).resolve().parent.parent / "model" / "logreg.json"
+REPO_DIR = Path(__file__).resolve().parent.parent
+MODEL_PATH = REPO_DIR / "model" / "logreg.json"
+INDEX_DIR = REPO_DIR / "data" / "index"
 SEARCH_METHODS_BUILT_IN = {"bm25", "tfidf"}
 
 # Method name -> a replacement function, e.g. {"bm25": fake_retrieve} in a test.
@@ -37,12 +42,8 @@ class App:
     users: List[DemoUser]
     sample_data: bool
     shell: Shell
-    index_directory: TemporaryDirectory
+    index_path: Path
     recommender: Recommender
-
-    @property
-    def index_path(self) -> Path:
-        return Path(self.index_directory.name) / "articles.sqlite"
 
     def retrieve(self, query: str, k: int, method: str):
         override = SEARCH.get(method)
@@ -67,16 +68,36 @@ class App:
         return method in SEARCH_METHODS_BUILT_IN or method in REC_METHODS or method in SEARCH or method in RANK
 
 
+def index_for(articles_path: Path, index_dir: Path = INDEX_DIR) -> Path:
+    """Return a search index for ``articles_path``, building it if needed.
+
+    The file name depends on the articles file (path, size, modification time)
+    and on the indexing code, so a changed collection or a new version of
+    ``cs410_search.index`` gets a fresh index. Older indexes for the same
+    collection are removed.
+    """
+    articles_path = articles_path.resolve()
+    stat = articles_path.stat()
+    collection = hashlib.sha1(str(articles_path).encode()).hexdigest()[:10]
+    version = hashlib.sha1(
+        f"{stat.st_size}:{stat.st_mtime_ns}:".encode() + Path(index_module.__file__).read_bytes()
+    ).hexdigest()[:10]
+    index_path = index_dir / f"{collection}-{version}.sqlite"
+    if not index_path.exists():
+        try:
+            build_index(articles_path, index_path)
+        except FileExistsError:  # another process finished it first
+            pass
+        for old in index_dir.glob(f"{collection}-*.sqlite"):
+            if old != index_path:
+                old.unlink(missing_ok=True)
+    return index_path
+
+
 def build(data_dir: Path) -> App:
     articles = load_articles(data_dir)
     users = load_demo_users(data_dir, articles)
-    index_directory = TemporaryDirectory(prefix="cs410-search-")
-    index_path = Path(index_directory.name) / "articles.sqlite"
-    try:
-        build_index(data_dir / "articles.jsonl", index_path)
-    except Exception:
-        index_directory.cleanup()
-        raise
+    index_path = index_for(data_dir / "articles.jsonl")
 
     def fetch_vectors(news_ids):
         # One connection per call: the page runs searches on several threads.
@@ -91,6 +112,6 @@ def build(data_dir: Path) -> App:
         users=users,
         sample_data=data_dir.resolve() == DEMO_DATA_DIR,
         shell=Shell(articles),
-        index_directory=index_directory,
+        index_path=index_path,
         recommender=recommender,
     )

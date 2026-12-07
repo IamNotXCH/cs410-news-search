@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from functools import cached_property
 from typing import Dict, List, Sequence
 
 from cs410_app.contracts import Article, History, RankedItem, SearchHit
@@ -23,7 +24,12 @@ def _words(text: str) -> List[str]:
 class Shell:
     def __init__(self, articles: Dict[str, Article]) -> None:
         self._articles = articles
-        self._words = {nid: Counter(_words(f"{a.title} {a.body}")) for nid, a in articles.items()}
+
+    @cached_property
+    def _words(self) -> Dict[str, Counter]:
+        # Built on first use: every method is normally connected, so the
+        # shell may never be asked to search.
+        return {nid: Counter(_words(f"{a.title} {a.body}")) for nid, a in self._articles.items()}
 
     def retrieve(self, query: str, k: int, method: str) -> List[SearchHit]:
         """Articles containing the query words, most occurrences first."""

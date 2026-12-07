@@ -82,7 +82,7 @@ recommender.rank(candidate_ids, history, "profile")
 | `popularity` 排序 | 不可用。没有训练标签就没有点击次数，所有分数都是 0，顺序由哈希平局规则决定。 |
 | `train`、`evaluate` | 不可用，需要真实的 `*_inputs.jsonl`、`*_labels.jsonl` 和 `articles.jsonl`。 |
 
-用真实数据运行网页时，`--data-dir` 指向的目录需要同时包含 `articles.jsonl`、`*_inputs.jsonl` 和 `train_labels.jsonl`，热门度才有意义。启动时页面要为全部文章建索引，真实数据约需 30 秒。
+用真实数据运行网页时，`--data-dir` 指向的目录需要同时包含 `articles.jsonl`、`*_inputs.jsonl` 和 `train_labels.jsonl`，热门度才有意义。首次启动时页面要为全部文章建索引，真实数据约需 15 秒；索引保存在 `data/index/`，之后启动直接复用。
 
 ## 结果
 

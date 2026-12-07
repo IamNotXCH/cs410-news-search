@@ -105,3 +105,16 @@ def test_personalized_reasons_come_from_the_recommender():
         response = run("game", history=USERS["U_SPORTS"].history, personalize=True, rec_method=method)
         assert response.personalized
         assert any(r.reason for r in response.results)
+
+
+def test_search_index_is_reused_until_the_articles_change(tmp_path):
+    from cs410_app.wiring import index_for
+
+    articles = tmp_path / "articles.jsonl"
+    articles.write_bytes((DEMO_DATA_DIR / "articles.jsonl").read_bytes())
+    first = index_for(articles, tmp_path / "index")
+    assert index_for(articles, tmp_path / "index") == first
+    lines = articles.read_text(encoding="utf-8").splitlines(keepends=True)
+    articles.write_text("".join(lines[:5]), encoding="utf-8")
+    second = index_for(articles, tmp_path / "index")
+    assert second != first and second.exists() and not first.exists()
