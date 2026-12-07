@@ -31,8 +31,8 @@ The page opens at http://localhost:8501 with a small fictional demo set
 streamlit run app.py -- --data-dir cs410_data/prepared
 ```
 
-Type a keyword, pick a demo user in the sidebar, and turn on **Personalize
-results**: the same results are reranked by the user's reading history,
+Type a keyword and pick a demo user in the sidebar: the same results are
+reranked by that user's reading history (choose **None** for plain keyword search),
 **▲ n** marks a result that moved up, and the line under it says why; results that moved down show none.
 **Advanced → Compare with unpersonalized results** shows both orders side by side.
 

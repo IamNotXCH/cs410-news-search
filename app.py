@@ -79,19 +79,15 @@ with st.sidebar:
         "Demo user",
         options=[None, *users],
         format_func=lambda uid: "None (anonymous)" if uid is None else f"{uid} · {users[uid].label}",
+        help="Results are reranked by this user's reading history. "
+        "Choose None for plain keyword search.",
     )
     user = users.get(user_id) if user_id else None
-    personalize = st.toggle(
-        "Personalize results",
-        value=False,
-        disabled=user is None,
-        help="Rerank the search results by the selected user's reading history.",
-    )
     with st.expander("Advanced"):
         compare = st.toggle(
             "Compare with unpersonalized results",
             value=False,
-            disabled=not personalize,
+            disabled=user is None,
             help="Show the original keyword-search order next to the personalized one.",
         )
         search_method = st.radio(
@@ -103,7 +99,7 @@ with st.sidebar:
             "Recommendation method",
             options=list(REC_METHOD_LABELS),
             format_func=REC_METHOD_LABELS.get,
-            disabled=not personalize,
+            disabled=user is None,
         )
         k = st.slider("Number of results", min_value=5, max_value=20, value=10)
 
@@ -125,8 +121,8 @@ st.title("📰 Personalized News Search")
 if app.sample_data:
     st.markdown('<span class="test-badge">🧪 Test mode · sample data</span>', unsafe_allow_html=True)
 st.caption(
-    "Search news by keyword. Pick a demo user and turn on personalization to rerank "
-    "the same results by that user's interests, with a reason for each move."
+    "Search news by keyword. Pick a demo user to rerank the same results by that "
+    "user's interests, with a short reason for the suggestions."
 )
 
 if "query" not in st.session_state:
@@ -189,7 +185,7 @@ if query.strip():
         k=k,
         search_method=search_method,
         history=history,
-        personalize=personalize,
+        personalize=user is not None,
         rec_method=rec_method,
     )
     if compare and response.personalized:
