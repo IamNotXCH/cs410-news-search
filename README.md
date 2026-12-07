@@ -33,7 +33,7 @@ streamlit run app.py -- --data-dir cs410_data/prepared
 
 Type a keyword, pick a demo user in the sidebar, and turn on **Personalize
 results**: the same results are reranked by the user's reading history,
-**▲ n** marks a result that moved up, and the line under it says why.
+**▲ n** marks a result that moved up, and the line under it says why; results that moved down show none.
 **Advanced → Compare with unpersonalized results** shows both orders side by side.
 
 Personalized order combines each result's relevance rank and recommendation
@@ -41,5 +41,6 @@ rank as `0.7 × relevance rank + 0.3 × recommendation rank` (lower is better).
 The page builds a temporary SQLite index from the selected articles when it
 first loads. It calls `retrieve(query, k, method)` and
 `rank(candidates, history, method)` as described in `cs410_app/contracts.py`.
-Recommendation methods are registered in `RANK` in `cs410_app/wiring.py`.
+`cs410_app/wiring.py` connects both to the page: search uses `cs410_search`, and
+recommendation uses `cs410_rec` with the bundled `model/logreg.json`.
 Tests: `python -m pytest`.

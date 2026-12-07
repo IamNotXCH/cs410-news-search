@@ -167,7 +167,9 @@ def render_result(result: Result, personalized: bool) -> str:
         move = f'<span class="move move-down" title="{places(-result.moved)} down after personalization">▼ {-result.moved}</span>'
     meta = f"{html.escape(a.category.capitalize())} · {html.escape(a.topic)}"
     reason = ""
-    if personalized and result.reason:
+    # A reason explains why personalization kept or lifted a result; results
+    # it pushed down get none.
+    if personalized and result.moved >= 0 and result.reason:
         reason = f'<div class="result-reason">💡 {html.escape(result.reason)}</div>'
     return (
         '<div class="result">'
