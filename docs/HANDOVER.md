@@ -6,7 +6,7 @@
 
 仓库附有自制样例生成器，组员可以先运行 README 的两条命令检查数据接口。真实新闻与行为记录通过 [PENS 官方渠道](https://msnews.github.io/pens.html) 获取后在本机生成。实际运行时请把数据目录传给 `--data-dir`。
 
-BM25 索引、TF-IDF 搜索和文章向量接口已实现。B 和 C 可以按 [检索使用说明](SEARCH.md) 构建本地索引并接入。热门度、TF-IDF 画像和逻辑回归排序已实现并完成评估，使用方法和结果见 [推荐使用说明](RECOMMEND.md)，模型在 `model/logreg.json`，已接入网页。
+BM25 索引、TF-IDF 搜索和文章向量接口已实现。B 和 C 可以按 [检索使用说明](SEARCH.md) 构建本地索引并接入。热门度、TF-IDF 画像和逻辑回归排序已实现并完成评估，使用方法和结果见 [推荐使用说明](RECOMMEND.md)，模型在 `model/logreg.json`。接入网页需要 C 在 `wiring.py` 里加两行，见推荐使用说明的“接入网页”一节。
 
 ## 三人从哪里开始
 

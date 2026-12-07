@@ -15,9 +15,23 @@ from cs410_rec.features import FEATURES, candidate_features
 from cs410_rec.logreg import LogReg
 from cs410_rec.metrics import order
 from cs410_rec.popularity import Popularity
-from cs410_rec.profile import Vectors, build_profile, category_shares, dot
+from cs410_rec.profile import Vectors, build_profile, category_counts, dot
 
 SCORED_METHODS = ("popularity", "profile", "profile_equal", "logreg")
+
+# A reason is only written when its evidence is strong enough to be worth saying.
+SIMILARITY_MIN = 0.10  # cosine to the most similar article the user read
+CATEGORY_SHARE_MIN = 0.20  # share of the user's recent clicks in the candidate's category
+CATEGORY_READS_MIN = 3  # and at least this many clicks
+POPULARITY_CLICKS_MIN = 2  # clicks by other readers in the training split
+# "news" is the catch-all category (a third of all articles), so it says nothing about interest.
+GENERIC_CATEGORY = "news"
+CATEGORY_NAMES = {
+    "autos": "Autos", "entertainment": "Entertainment", "finance": "Finance",
+    "foodanddrink": "Food & Drink", "health": "Health", "kids": "Kids", "lifestyle": "Lifestyle",
+    "movies": "Movies", "music": "Music", "news": "News", "sports": "Sports", "travel": "Travel",
+    "tv": "TV", "video": "Video", "weather": "Weather",
+}
 
 
 def _short(title: str, limit: int = 70) -> str:
@@ -63,23 +77,28 @@ class Recommender:
         return [RankedItem(n, by_id[n], reasons.get(n)) for n in order(candidates, scores)]
 
     def _reasons(self, candidates, history, method) -> Dict[str, Optional[str]]:
+        """One sentence per candidate whose evidence passes the thresholds, else ``None``.
+
+        ``profile`` tries content similarity, then category. ``logreg`` tries the
+        features in order of how much each pushed the candidate's score up.
+        """
         profile, used = build_profile(history, self.vectors, weighted=True)
-        shares = category_shares(history, self.categories)
+        counts, total = category_counts(history, self.categories)
         found = self.vectors([n for n, _ in used] + list(candidates)) if profile else {}
-        rows = {}
+        terms = {}
         if method == "logreg" and self.model is not None:
-            rows = dict(zip(candidates, candidate_features(
-                candidates, history, self.vectors, self.categories, self.popularity)))
+            rows = candidate_features(candidates, history, self.vectors, self.categories, self.popularity)
+            terms = {n: self.model.terms(row) for n, row in zip(candidates, rows)}
         reasons = {}
         for news_id in candidates:
             sentences = {
                 "profile_cosine": self._similar(news_id, used, found),
-                "category_share": self._category(news_id, shares),
+                "category_share": self._category(news_id, counts, total),
                 "popularity": self._popular(news_id),
             }
-            if method == "logreg" and news_id in rows:
-                terms = self.model.terms(rows[news_id])
-                names = [FEATURES[i] for i in sorted(range(len(terms)), key=lambda i: -terms[i]) if terms[i] > 0]
+            if news_id in terms:
+                by_push = sorted(range(len(FEATURES)), key=lambda i: -terms[news_id][i])
+                names = [FEATURES[i] for i in by_push]
             elif method == "popularity" or not profile:  # popularity ranking or its fallback
                 names = ["popularity"]
             else:
@@ -96,15 +115,20 @@ class Recommender:
             cosine = dot(vector, found[history_id])
             if cosine > best_cosine:
                 best, best_cosine = history_id, cosine
-        if best is None:
+        if best is None or best_cosine < SIMILARITY_MIN:
             return None
         return f'Similar to "{_short(self.articles[best].title)}", which you read'
 
-    def _category(self, news_id, shares) -> Optional[str]:
+    def _category(self, news_id, counts, total) -> Optional[str]:
         category = self.categories.get(news_id)
-        share = shares.get(category, 0.0)
-        return f"You often read {category} news ({share:.0%} of your history)" if share else None
+        reads = counts[category] if category else 0
+        if category == GENERIC_CATEGORY or reads < CATEGORY_READS_MIN or reads / total < CATEGORY_SHARE_MIN:
+            return None
+        name = CATEGORY_NAMES.get(category, category.capitalize())
+        if reads == total:
+            return f"All {total} of your recent articles were in {name}"
+        return f"{reads} of your last {total} articles were in {name}"
 
     def _popular(self, news_id) -> Optional[str]:
         clicks = self.popularity.count(news_id)
-        return f"Clicked {clicks} times by other readers" if clicks else None
+        return f"Clicked {clicks} times by other readers" if clicks >= POPULARITY_CLICKS_MIN else None

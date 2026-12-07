@@ -8,6 +8,7 @@ by ``NewsIndex.article_vectors``. A history event is a dict with ``news_id`` and
 from __future__ import annotations
 
 import math
+from collections import Counter
 from typing import Callable, Dict, List, Mapping, Sequence, Tuple
 
 Vector = Dict[str, float]
@@ -69,3 +70,13 @@ def category_shares(
             totals[category] = totals.get(category, 0.0) + dwell_weight(event.get("dwell_seconds"))
     whole = sum(totals.values())
     return {category: weight / whole for category, weight in totals.items()} if whole else {}
+
+
+def category_counts(
+    history: Sequence[dict], categories: Mapping[str, str], limit: int = HISTORY_LIMIT
+) -> Tuple[Counter, int]:
+    """Number of latest clicks in each category, and how many clicks were counted."""
+    counts = Counter(
+        categories[event["news_id"]] for event in list(history)[-limit:] if event["news_id"] in categories
+    )
+    return counts, sum(counts.values())

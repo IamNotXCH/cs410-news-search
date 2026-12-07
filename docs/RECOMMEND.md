@@ -27,7 +27,7 @@ python3 -m cs410_rec.evaluate \
 
 停留时长权重为 `1 + log1p(min(t, 180)) / log1p(180)`，范围 1 到 2。时长缺失或无效时为 1。评估时另有 `profile_equal`，它是所有点击权重为 1 的画像，用来和 `profile` 对照。
 
-没有可用历史时（历史为空，或历史文章都没有向量），`profile` 和 `profile_equal` 改用热门度排序，并在结果里标注原因为热门度。
+没有可用历史时（历史为空，或历史文章都没有向量），`profile` 和 `profile_equal` 改用热门度排序，并按热门度给出理由。
 
 ## 评估口径
 
@@ -62,15 +62,57 @@ recommender.rank(candidate_ids, history, "profile")
 
 **分数只用于同一次调用内排序，不要拿来比较不同方法，也不要直接显示给用户。** 三种方法的分数含义不同：热门度是点击次数，画像是余弦相似度（0 到 1），逻辑回归是 logit（可以为负数）。`search.py` 只用排名做融合，所以不受影响。
 
-`reason` 来自用户的历史，没有依据时为 `None`，页面要能处理空值。三种形式的例子：
-
-- `Similar to "Late three-pointer lifts home team to overtime basketball win", which you read`
-- `You often read sports news (50% of your history)`
-- `Clicked 12 times by other readers`
+`reason` 只在有依据时给出，否则为 `None`，页面要能处理空值。规则见下面的"推荐理由"。
 
 ### 接入网页
 
-已接入：`cs410_app/wiring.py` 的 `build` 创建 `Recommender`（文章向量来自页面建好的索引，模型为 `model/logreg.json`），`App.rank` 把三种方法交给它。页面不给个性化后排名下降的结果显示理由。
+**目前还没有接入，页面上三种推荐方法仍显示为 "not connected"，结果是占位。** 接入由 C 在 `cs410_app/wiring.py` 里完成，只需要加两处：
+
+```python
+from cs410_rec.service import make_rank          # 文件开头的 import 里
+
+# 在 build() 里，建好索引之后、return App(...) 之前：
+RANK.update(make_rank(articles, Path(index_directory.name) / "articles.sqlite", data_dir))
+```
+
+`make_rank` 返回 `{方法名: rank 函数}`，`RANK` 注册后 `App.connected` 就会变为真。它做了这些事：
+
+- `popularity` 和 `profile` 总是可用；`logreg` 在 `model/logreg.json` 存在时可用，文件缺失时不注册，页面照旧显示它未接入。
+- 文章向量通过 `NewsIndex.article_vectors` 取，每次调用单独打开 SQLite 连接，因为页面会在多个线程里运行。
+- 热门度从 `data_dir` 里的 `train_labels.jsonl` 读取，没有这个文件（如演示数据）时为空计数。
+- 只保留排名上升的结果的理由，见下一节。
+
+接入后，`tests/test_search.py` 里有 2 个测试需要同步更新（我在模拟接线后运行这 13 个测试得到的结果，其余 11 个不受影响）：
+
+- `test_retrieval_is_connected_and_accepts_an_override` 里的 `assert not app.connected("logreg")`：接入后逻辑回归是已接入状态。
+- `test_shell_puts_the_users_usual_categories_first`：它通过 `app.rank` 测占位 shell，接入后 `app.rank` 走真实推荐，应改为 `app.shell.rank(...)`。
+
+## 推荐理由
+
+每条理由必须有依据，没有就不写。依据由 `cs410_rec/recommender.py` 顶部的常量控制：
+
+| 理由 | 触发条件 | 句式 |
+| --- | --- | --- |
+| 内容相似 | 候选与用户读过的最相似一篇，余弦相似度 ≥ `SIMILARITY_MIN`（0.10） | `Similar to "<那篇的标题>", which you read` |
+| 类别 | 候选所属类别占用户最近点击的 ≥ 20%，且至少 3 篇；`news` 类别除外 | `8 of your last 20 articles were in Sports`；全部都是该类别时为 `All 5 of your recent articles were in Sports` |
+| 热门 | 训练段中该文章被点击 ≥ 2 次 | `Clicked 11 times by other readers` |
+
+- 类别名使用显示名（`foodanddrink` 显示为 Food & Drink，`tv` 显示为 TV 等），不直接拼原始标签。
+- `news` 是兜底分类，约占三分之一的文章，说"你常读 news"没有信息量，所以不作为类别理由。这也避免了 "news news" 这样的句子。
+- `profile` 先试内容相似，再试类别；`popularity` 只试热门。`logreg` 按各特征对该候选得分的推高程度从大到小依次尝试，取第一条满足条件的。
+- 0.10 的阈值是看过真实搜索结果后定的：用 11 个演示用户和 20 个查询（220 次搜索、2200 条结果）检查，阈值 0.15 会让约 70% 排名上升的结果没有理由，0.10 则让约 74% 有理由。余弦相似度整体偏低（评估候选的中位数约 0.11），所以不能用直觉里的 0.5。
+
+**只有排名上升的结果才显示理由。** 理由说明的是"这条为什么被提前"，所以排名下降或不变的结果不带理由。`rank` 本身不知道最终名次，因此由 `cs410_rec/service.py` 的 `explain_rises_only` 完成：它调用页面自己的 `fuse_ranks` 算出融合后的名次，只保留名次比相关度名次靠前的结果的理由。用的是同一个融合函数，所以页面的融合权重以后改了，这里不会不一致。前提是候选按关键词相关度顺序传入，`search.py` 就是这样调用的。
+
+按上面 220 次搜索的实测（`k = 10`，演示用户，真实数据，模拟接线后经由 `search()` 得到）：
+
+| 方法 | 排名上升 | 排名下降 | 不变 | 上升的结果中有理由 | 全部结果中有理由 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `profile` | 28% | 31% | 40% | 74% | 21% |
+| `logreg` | 30% | 30% | 40% | 76% | 23% |
+| `popularity` | 33% | 36% | 32% | 20% | 6% |
+
+下降和不变的结果有理由的比例为 0。`popularity` 的理由很少，因为大多数文章在训练样本里被点击不到 2 次。上升但没有足够依据的结果只显示 ▲，不写理由。
 
 ## 没有真实数据时
 
@@ -82,7 +124,7 @@ recommender.rank(candidate_ids, history, "profile")
 | `popularity` 排序 | 不可用。没有训练标签就没有点击次数，所有分数都是 0，顺序由哈希平局规则决定。 |
 | `train`、`evaluate` | 不可用，需要真实的 `*_inputs.jsonl`、`*_labels.jsonl` 和 `articles.jsonl`。 |
 
-用真实数据运行网页时，`--data-dir` 指向的目录需要同时包含 `articles.jsonl`、`*_inputs.jsonl` 和 `train_labels.jsonl`，热门度才有意义。首次启动时页面要为全部文章建索引，真实数据约需 15 秒；索引保存在 `data/index/`，之后启动直接复用。
+用真实数据运行网页时，`--data-dir` 指向的目录需要同时包含 `articles.jsonl`、`*_inputs.jsonl` 和 `train_labels.jsonl`，热门度才有意义。启动时页面要为全部文章建索引，真实数据约需 30 秒。
 
 ## 结果
 
@@ -106,3 +148,12 @@ recommender.rank(candidate_ids, history, "profile")
 - 热门度只统计训练样本里的 5,000 条展示，大部分候选文章从没出现过，得分都是 0，所以它与随机接近。
 - 调参段上六个 `l2` 的 NDCG@10 相差不到 0.001，最终选的 `l2=1000` 与其他取值没有实质区别。
 - 数据里没有空历史展示，所以空历史回退只有单元测试覆盖，没有评估指标。
+
+## 变更记录（推荐理由）
+
+- `cs410_rec/recommender.py`：理由加了阈值和上面的句式，增加类别显示名和 `news` 类别的排除。排序分数、模型和评估指标都没有变化，不需要重新训练，测试集结果与上文表格一致。
+- `cs410_rec/profile.py`：增加 `category_counts`，类别理由里的数字用的是点击篇数。
+- `cs410_rec/service.py`（新增）：`make_rank` 和 `explain_rises_only`，把推荐接到页面所需的全部逻辑都放在 `cs410_rec` 里。
+- `tests/test_rec.py`：新增各条理由规则、"只有上升的结果保留理由"和 `make_rank` 的测试。
+
+没有修改 `cs410_app/`、`app.py`、`tests/test_search.py` 和 `README.md`。

@@ -1,5 +1,6 @@
 import math
 import random
+from collections import Counter
 
 from cs410_app.contracts import Article
 from cs410_rec.data import Impression
@@ -142,20 +143,71 @@ def test_profile_ranks_the_users_topic_first_with_a_reason_from_their_history():
 
 def test_ranking_keeps_every_candidate_and_falls_back_on_empty_history():
     popularity = Popularity()
-    popularity.add({"t1"})
-    popularity.add({"t1"})
+    for _ in range(3):
+        popularity.add({"t1"})
     ranked = recommender(popularity=popularity).rank(["s1", "t1", "s2"], [], "profile")
     assert [item.news_id for item in ranked][0] == "t1"
     assert sorted(item.news_id for item in ranked) == ["s1", "s2", "t1"]
-    assert ranked[0].reason == "Clicked 2 times by other readers"
+    assert ranked[0].reason == "Clicked 3 times by other readers"
 
 
 def test_logreg_reason_names_the_strongest_grounded_feature():
     model = LogReg(("profile_cosine", "category_share", "popularity"),
                    (0.0, 0.0, 0.0), (1.0, 1.0, 1.0), (0.0, 5.0, 0.0), 0.0, 1.0)
-    ranked = recommender(model).rank(["t1", "s2"], [event("s1", 60)], "logreg")
+    history = [event("s1", 60), event("s2", 60), event("s1", 60), event("t1", 60)]
+    ranked = recommender(model).rank(["t1", "s2"], history, "logreg")
     assert ranked[0].news_id == "s2"
-    assert ranked[0].reason.startswith("You often read sports news")
+    assert ranked[0].reason == "3 of your last 4 articles were in Sports"
+
+
+def test_similarity_reason_needs_enough_similarity():
+    # s1 -> s2 has cosine 0.6; s1 -> t2 has none, so there is nothing true to say.
+    rec = recommender()
+    reasons = {item.news_id: item.reason for item in rec.rank(["s2", "t2"], [event("s1")], "profile")}
+    assert reasons["s2"].startswith("Similar to")
+    assert reasons["t2"] is None
+    vectors = {"h": {"a": 1.0}, "weak": {"a": 0.05, "b": 0.9987}}
+    weak = Recommender(
+        {n: Article(n, n, "", "sports", "t") for n in vectors},
+        CachedVectors(lambda ids: {n: vectors[n] for n in ids}), Popularity(),
+    )
+    assert weak.rank(["weak"], [event("h")], "profile")[0].reason is None
+
+
+def category_recommender(category):
+    articles = {"c": Article("c", "Title c", "", category, "topic")}
+    return Recommender(articles, CachedVectors(lambda ids: {}), Popularity())
+
+
+def test_category_reason_needs_a_real_share_and_enough_reads():
+    rec = category_recommender("sports")
+    assert rec._category("c", Counter(sports=3, tech=1), 4) == "3 of your last 4 articles were in Sports"
+    assert rec._category("c", Counter(sports=2, tech=2), 4) is None  # 50%, but only 2 reads
+    assert rec._category("c", Counter(sports=3, tech=17), 20) is None  # 3 reads, but 15%
+    assert rec._category("c", Counter(tech=4), 4) is None  # never read this category
+
+
+def test_category_reason_wording_for_all_reads_and_display_names():
+    rec = category_recommender("foodanddrink")
+    assert rec._category("c", Counter(foodanddrink=5), 5) == "All 5 of your recent articles were in Food & Drink"
+    assert rec._category("c", Counter(foodanddrink=6, tv=4), 10) == "6 of your last 10 articles were in Food & Drink"
+
+
+def test_news_catch_all_category_never_gives_a_reason():
+    rec = category_recommender("news")
+    assert rec._category("c", Counter(news=18), 20) is None
+    for category in ("news", "foodanddrink", "tv", "autos", "sports"):
+        reason = category_recommender(category)._category("c", Counter({category: 9}), 10)
+        assert reason is None or "news news" not in reason.lower()
+
+
+def test_popularity_reason_needs_at_least_two_clicks():
+    popularity = Popularity()
+    popularity.add({"t1"})
+    rec = recommender(popularity=popularity)
+    assert rec._popular("t1") is None
+    popularity.add({"t1"})
+    assert rec._popular("t1") == "Clicked 2 times by other readers"
 
 
 def test_equal_weight_and_dwell_weight_can_differ():
@@ -165,3 +217,47 @@ def test_equal_weight_and_dwell_weight_can_differ():
     equal = rec.scores(["s2", "t2"], history, "profile_equal")
     assert weighted[0] > weighted[1]
     assert equal[0] != weighted[0]
+
+
+class FixedRanking:
+    """Stands in for a Recommender: always returns the same ranked list."""
+
+    def __init__(self, ranked):
+        self.ranked = ranked
+
+    def rank(self, candidates, history, method):
+        return self.ranked
+
+
+def test_only_candidates_that_move_up_keep_their_reason():
+    from cs410_app.search import fuse_ranks
+    from cs410_app.contracts import RankedItem, SearchHit
+    from cs410_rec.service import explain_rises_only
+
+    ids = [f"N{i}" for i in range(1, 6)]
+    # The recommender puts the last hit first: it rises one place, the one before it falls.
+    ranked = [RankedItem(n, 1.0, f"reason {n}") for n in sorted(ids, key=lambda n: n != "N5")]
+    result = explain_rises_only(FixedRanking(ranked))(ids, [], "profile")
+    assert [item.news_id for item in result] == [item.news_id for item in ranked]
+    final = fuse_ranks([SearchHit(n, 0.0) for n in ids], ranked)
+    moved = {hit.news_id: rel - i for i, (hit, rel, _, _) in enumerate(final, start=1)}
+    assert moved["N5"] > 0 and moved["N4"] < 0
+    for item in result:
+        assert (item.reason is not None) == (moved[item.news_id] > 0)
+    assert [item.reason for item in result if item.news_id == "N5"] == ["reason N5"]
+
+
+def test_make_rank_registers_the_methods_that_can_run(tmp_path):
+    from cs410_app.data import DEMO_DATA_DIR, load_articles
+    from cs410_rec.service import make_rank
+    from cs410_search.index import build_index
+
+    index_path = tmp_path / "index.sqlite"
+    build_index(DEMO_DATA_DIR / "articles.jsonl", index_path)
+    articles = load_articles(DEMO_DATA_DIR)
+    without_model = make_rank(articles, index_path, DEMO_DATA_DIR, tmp_path / "missing.json")
+    assert sorted(without_model) == ["popularity", "profile"]
+    with_model = make_rank(articles, index_path, DEMO_DATA_DIR)
+    assert sorted(with_model) == ["logreg", "popularity", "profile"]
+    ranked = with_model["profile"](["N10001", "N10005", "N10003"], [event("N10002", 60)], "profile")
+    assert sorted(item.news_id for item in ranked) == ["N10001", "N10003", "N10005"]
