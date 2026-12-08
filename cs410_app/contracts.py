@@ -1,4 +1,4 @@
-"""Interfaces between retrieval (A), recommendation (B) and the web page (C).
+"""Interfaces between retrieval, recommendation and the web page.
 
 Data follows the output of ``cs410_data/prepare_pens.py``:
 

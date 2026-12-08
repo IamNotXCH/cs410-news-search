@@ -1,68 +1,137 @@
-# CS 410 Personalized News Search
+# Explainable Personalized News Search
 
-This repository contains the PENS preprocessing pipeline, BM25 and TF-IDF search, three recommendation methods with offline evaluation, and a search page that combines them.
+CS 410 final project by Chenhao Xu, Zhongjie Dai and Chengyu Yin.
 
-- [Team handover](docs/HANDOVER.md)
-- [Delivery plan](docs/DELIVERY_PLAN.md)
-- [PENS setup and output schema](cs410_data/README.md)
-- [Data preparation and keyword retrieval report sections](docs/REPORT_DATA_PREPARATION.md)
-- [Build the search index and use the retrieval API](docs/SEARCH.md)
-- [Ranking methods and offline evaluation](docs/RECOMMEND.md)
+A keyword search page for news articles. Results come from BM25 (or TF-IDF), and
+when you pick a reader they are reordered by that reader's click history. A
+result that moves up shows a short reason, such as the article the reader read
+that it resembles. The data is a sample of [Microsoft PENS](https://msnews.github.io/pens.html),
+a real news-reading log with click histories and reading times.
 
-For a smoke test with the bundled [fictional articles and click histories](cs410_data/fixture/):
+How each part works:
+
+- Data preparation: [cs410_data/README.md](cs410_data/README.md)
+- Data and keyword retrieval (BM25, TF-IDF), with formulas: [docs/REPORT_DATA_PREPARATION.md](docs/REPORT_DATA_PREPARATION.md)
+- Recommendation, reasons and their evaluation: [cs410_rec/README.md](cs410_rec/README.md)
+- The page, rank fusion and the module interfaces: [cs410_app/README.md](cs410_app/README.md)
+- Search evaluation: [search_eval/README.md](search_eval/README.md)
+- Slides: [ppt/CS410_News_Search_Final.pptx](ppt/CS410_News_Search_Final.pptx)
+
+## Quick start
+
+Requires Python 3.11+ (tested on 3.12 and 3.13) with SQLite FTS5, which the
+standard python.org and conda builds include.
 
 ```bash
-python3 cs410_data/prepare_pens.py --data-dir cs410_data/fixture \
-  --out-dir cs410_data/prepared-smoke --tune-from 2019-07-01 --test-from 2019-07-05
+git clone https://github.com/IamNotXCH/cs410-news-search.git
+cd cs410-news-search
+pip install -r requirements.txt
 ```
 
-The [official PENS page](https://msnews.github.io/pens.html) provides research-use access. Section 2(a) of the [Microsoft Research license](https://github.com/msnews/MIND/blob/master/MSR%20License_Data.pdf) restricts redistribution. This repository includes a [machine-readable run summary](docs/pens-run-summary.json) of the full preprocessing run. After obtaining the source files, follow the data setup instructions to reproduce the sample locally.
+The page reads the prepared PENS sample from `cs410_data/prepared/`. PENS may not
+be redistributed, so it is not in the repository. Get it in one of two ways:
 
-## Web page
+- **Course staff:** download the zip from the Google Drive link in our project
+  submission and unzip it into `cs410_data/`, so that `cs410_data/prepared/articles.jsonl` exists.
+- **From the original PENS files:** put `news.tsv`, `train.tsv` and `valid.tsv` in
+  `data/PENS/` and run the command below. The fixed seed
+  reproduces our sample; `cs410_data/prepared/summary.json` should match
+  [docs/pens-run-summary.json](docs/pens-run-summary.json).
+
+  ```bash
+  python cs410_data/prepare_pens.py --data-dir data/PENS --out-dir cs410_data/prepared \
+    --tune-from 2019-07-01 --test-from 2019-07-05
+  ```
+
+Then start the page and open http://localhost:8501:
 
 ```bash
-pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The page opens at http://localhost:8501 and uses the PENS sample in
-`cs410_data/prepared/`. PENS may not be redistributed, so the repository does not
-include it. Get it in one of these ways:
+The first start builds a search index under `data/index/` (about 15 seconds);
+later starts reuse it. Without the PENS data, `streamlit run app.py -- --example`
+runs the page on a small set of fictional articles in `cs410_app/demo/`.
 
-1. **Course staff:** download the prepared data from the Google Drive link in our
-   project submission and unzip it into `cs410_data/`, so that
-   `cs410_data/prepared/` exists.
-2. **From the original PENS files:** get `news.tsv`, `train.tsv` and `valid.tsv`
-   from the [PENS page](https://msnews.github.io/pens.html), put them in
-   `data/PENS/`, and run the command below. The fixed seed draws the same sample
-   we used; compare `cs410_data/prepared/summary.json` with
-   [our run summary](docs/pens-run-summary.json).
+## Using the page
 
-   ```bash
-   python cs410_data/prepare_pens.py --data-dir data/PENS \
-     --out-dir cs410_data/prepared --tune-from 2019-07-01 --test-from 2019-07-05
-   ```
+- **Search.** Type a keyword, or click one of the example queries. Each result
+  shows its title, category, topic and the start of the article.
+- **Demo user** (sidebar). Pick one of 11 PENS readers; their recent reading
+  history appears in the sidebar. The same results are reordered for that
+  reader. **▲ n** / **▼ n** show how far a result moved, and a result that moved
+  up or stayed in place may show a green 💡 reason. Choose **None** for plain
+  keyword search.
+- **Advanced** (sidebar). Search method (BM25 or TF-IDF), recommendation method
+  (profile, logistic regression or popularity), number of results (5–20), and
+  **Compare with unpersonalized results**, which shows both orders side by side.
+- **Article page.** Click a result to read the whole article. **← Back to
+  results** or the browser's back button returns to the same search. The query
+  and settings are kept in the URL, so a copied link reopens the same search.
 
-Without the data, start the page with the small fictional example set shipped in
-`cs410_app/demo/`:
+## Reproducing the experiments
+
+Run from the repository root after the data is in `cs410_data/prepared/`.
 
 ```bash
-streamlit run app.py -- --example
+# search index used by training and evaluation (~15 s)
+python -m cs410_search.index build --articles cs410_data/prepared/articles.jsonl \
+  --index data/news-index.sqlite
+
+# logistic regression: fit on train, pick L2 on tune (~25 s); same as the bundled model/logreg.json
+python -m cs410_rec.train --data-dir cs410_data/prepared --index data/news-index.sqlite \
+  --out data/logreg.json
+
+# recommendation: NDCG@10 and MRR@10 on the test split (~10 s)
+python -m cs410_rec.evaluate --data-dir cs410_data/prepared --index data/news-index.sqlite \
+  --split test --model model/logreg.json
+
+# search: NDCG@5 of BM25 and TF-IDF from the relevance labels
+python -m search_eval.evaluate score
+
+# unit tests (use only the fictional example data)
+python -m pytest
 ```
 
-Type a keyword and pick a demo user in the sidebar: the same results are
-reranked by that user's reading history (choose **None** for plain keyword search),
-**▲ n** marks a result that moved up, and the line under it says why; results that moved down show none.
-**Advanced → Compare with unpersonalized results** shows both orders side by side.
-Click a result to read the full article; **← Back to results** or the browser's
-back button returns to the same results. The query and settings are kept in the
-URL, so a link such as `?q=injury&user=U_SPORTS` (example data) reopens that exact search.
+To try the preparation script without PENS, run it on the fictional
+PENS-format files in `cs410_data/fixture/`:
 
-Personalized order combines each result's relevance rank and recommendation
-rank as `0.7 × relevance rank + 0.3 × recommendation rank` (lower is better).
-The first start on a collection builds a SQLite search index under `data/index/`
-(about 15 seconds for the PENS sample); later starts reuse it. The page calls `retrieve(query, k, method)` and
-`rank(candidates, history, method)` as described in `cs410_app/contracts.py`.
-`cs410_app/wiring.py` connects both to the page: search uses `cs410_search`, and
-recommendation uses `cs410_rec` with the bundled `model/logreg.json`.
-Tests: `python -m pytest`.
+```bash
+python cs410_data/prepare_pens.py --data-dir cs410_data/fixture --out-dir cs410_data/prepared-smoke \
+  --tune-from 2019-07-01 --test-from 2019-07-05
+```
+
+Results on our sample:
+
+| Recommendation (1,000 test impressions) | NDCG@10 | MRR@10 |
+| --- | ---: | ---: |
+| Random order | 0.215 | 0.179 |
+| Popularity | 0.216 | 0.180 |
+| TF-IDF profile | 0.289 | 0.261 |
+| Logistic regression | **0.310** | **0.283** |
+
+| Search (10 queries, graded top 5) | NDCG@5 | Relevant in top 5 |
+| --- | ---: | ---: |
+| BM25 | **0.943** | 4.9 |
+| TF-IDF | 0.753 | 4.2 |
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `app.py` | The Streamlit page |
+| `cs410_app/` | Search-and-rerank logic, connection to the modules, interfaces, example data ([details](cs410_app/README.md)) |
+| `cs410_data/` | PENS preparation script and a tiny fictional PENS-format fixture ([details](cs410_data/README.md)) |
+| `cs410_search/` | SQLite index: BM25, TF-IDF search and article vectors ([details](docs/REPORT_DATA_PREPARATION.md#keyword-retrieval)) |
+| `cs410_rec/` | Recommendation methods, reasons, training and offline evaluation ([details](cs410_rec/README.md)) |
+| `model/logreg.json` | Trained logistic regression (three weights) |
+| `search_eval/` | Search queries, relevance labels, scoring script and results ([details](search_eval/README.md)) |
+| `tests/` | Unit tests |
+
+## Team
+
+| Member | Contribution |
+| --- | --- |
+| Chenhao Xu | PENS preparation (time split, sampling, leakage checks); search index with BM25 and TF-IDF |
+| Zhongjie Dai | Popularity, profile and logistic regression rankers; dwell-time weighting; reasons; training and offline evaluation; slides |
+| Chengyu Yin | Web page and integration of all modules; search evaluation; documentation; tutorial video |

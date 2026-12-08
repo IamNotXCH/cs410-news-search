@@ -7,7 +7,7 @@ This pipeline converts PENS news and impression logs into an article collection 
 Obtain the files from the [official PENS page](https://msnews.github.io/pens.html) under the [Microsoft Research license](https://github.com/msnews/MIND/blob/master/MSR%20License_Data.pdf). Put `news.tsv` (article metadata and text), `train.tsv` and `valid.tsv` (logged impressions) in `data/PENS/`, or point `--data-dir` at their existing directory. Run from the repository root:
 
 ```bash
-python3 cs410_data/prepare_pens.py \
+python cs410_data/prepare_pens.py \
   --data-dir data/PENS \
   --out-dir cs410_data/prepared \
   --tune-from 2019-07-01 \
@@ -17,7 +17,7 @@ python3 cs410_data/prepare_pens.py \
 The output path must be new. The Streamlit app reads `cs410_data/prepared/` by default. To try the same pipeline with the bundled fictional TSVs, run:
 
 ```bash
-python3 cs410_data/prepare_pens.py \
+python cs410_data/prepare_pens.py \
   --data-dir cs410_data/fixture \
   --out-dir cs410_data/prepared-smoke \
   --tune-from 2019-07-01 \

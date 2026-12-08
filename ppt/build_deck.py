@@ -2,7 +2,7 @@
 
 Run:  python build_deck.py      (writes CS410_News_Search_Final.pptx next to this file)
 Numbers come from the repository's own result files:
-  docs/RECOMMEND.md, data/results/test.json, search_eval/results.json, docs/DATA_RUN.md
+  cs410_rec/README.md, data/results/test.json, search_eval/results.json, docs/pens-run-summary.json
 Screenshots in ./screenshots were taken from the running Streamlit page (real PENS sample).
 """
 import math
