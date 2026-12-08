@@ -5,6 +5,7 @@ This repository contains the PENS preprocessing pipeline, BM25 and TF-IDF search
 - [Team handover](docs/HANDOVER.md)
 - [Delivery plan](docs/DELIVERY_PLAN.md)
 - [PENS setup and output schema](cs410_data/README.md)
+- [Data preparation and keyword retrieval report sections](docs/REPORT_DATA_PREPARATION.md)
 - [Build the search index and use the retrieval API](docs/SEARCH.md)
 - [Ranking methods and offline evaluation](docs/RECOMMEND.md)
 

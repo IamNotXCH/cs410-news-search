@@ -33,3 +33,5 @@ with NewsIndex("data/news-index.sqlite") as index:
 ## 两种搜索方法
 
 BM25 使用 SQLite FTS5 对标题和正文建立倒排索引。标题权重为 2，正文为 1。TF-IDF 合并标题和正文计数，使用对数词频和带平滑的 IDF，以余弦相似度排序。两种方法都从同一份文章语料建索引，分数各自用于排序。搜索评估时用相同的人工标注查询比较两种方法的 NDCG@5。
+
+计算公式、参数和评估结果见[英文报告的 Keyword Retrieval 部分](REPORT_DATA_PREPARATION.md#keyword-retrieval)。
