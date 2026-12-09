@@ -31,8 +31,8 @@ pip install -r requirements.txt
 The page reads the prepared PENS sample from `cs410_data/prepared/`. PENS may not
 be redistributed, so it is not in the repository. Get it in one of two ways:
 
-- **Course staff:** download the zip from the Google Drive link in our project
-  submission and unzip it into `cs410_data/`, so that `cs410_data/prepared/articles.jsonl` exists.
+- **Course staff:** [download the prepared PENS sample (ZIP) from Google Drive](https://drive.google.com/file/d/1AoDb-VkS1O2XCJEWws75FynNSZ21lsvx/view?usp=sharing).
+  Unzip it into `cs410_data/` so that `cs410_data/prepared/articles.jsonl` exists.
 - **From the original PENS files:** put `news.tsv`, `train.tsv` and `valid.tsv` in
   `data/PENS/` and run the command below. The fixed seed
   reproduces our sample; `cs410_data/prepared/summary.json` should match
